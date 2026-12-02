@@ -38,7 +38,7 @@ try{ window.fcSetTema(localStorage.getItem('fitness-tema')||'claro'); }catch(e){
 <style>
 html.boot-inst body{overflow:hidden}
 html.boot-inst body::before{content:"";position:fixed;inset:0;z-index:2147483646;
-  background:url(img/login-logo.png) center calc(50% - 30px)/96px 96px no-repeat,
+  background:url(img/login-logo.png?v=2) center calc(50% - 30px)/96px 96px no-repeat,
     radial-gradient(720px 420px at -8% -6%,rgba(95,179,54,.13),transparent 62%),
     radial-gradient(760px 480px at 108% 104%,rgba(42,174,214,.15),transparent 62%),#edf3f2}
 html.boot-inst body::after{content:"";position:fixed;left:50%;top:calc(50% + 50px);width:30px;height:30px;margin-left:-15px;
@@ -62,9 +62,9 @@ html.boot-inst body::after{content:"";position:fixed;left:50%;top:calc(50% + 50p
 <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
 
 <!-- Iconos de la app (logo de Fitness). Ver manifest.json -->
-<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
-<link rel="icon" type="image/png" sizes="48x48" href="img/favicon-48.png">
-<link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png?v=2">
+<link rel="icon" type="image/png" sizes="48x48" href="img/favicon-48.png?v=2">
+<link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png?v=2">
 
 <!-- PWA: archivo fijo, con el logo correcto para Android, iPhone y computadora -->
 <link rel="manifest" href="manifest.json">
@@ -183,7 +183,7 @@ window._cargarXLSX=function(){
     <!-- Logo + título -->
     <div class="login-logo">
       <div class="login-logo-icon">
-        <img src="img/login-logo.png" alt="Fitness Control" style="width:52px;height:52px;border-radius:14px;display:block;object-fit:cover;">
+        <img src="img/login-logo.png?v=2" alt="Fitness Control" style="width:52px;height:52px;border-radius:14px;display:block;object-fit:cover;">
       </div>
       <div>
         <div class="login-title">FITNESS CONTROL</div>
@@ -272,11 +272,11 @@ window._cargarXLSX=function(){
        en celular es la tarjeta de arriba; en computadora es el menú lateral (ver css/prof-gerencia.css) -->
   <div class="inst-portal-header">
     <div class="ipg-brand">
-      <div class="ipg-logo"><img src="img/login-logo.png" alt="Fitness Control"></div>
+      <div class="ipg-logo"><img src="img/login-logo.png?v=2" alt="Fitness Control"></div>
       <div><b>Fitness</b><small>Portal del instructor</small></div>
     </div>
     <div class="ipg-who">
-      <div class="ipg-logo ipg-logo-m"><img src="img/login-logo.png" alt=""></div>
+      <div class="ipg-logo ipg-logo-m"><img src="img/login-logo.png?v=2" alt=""></div>
       <div class="inst-avatar-ring" id="inst-avatar-ring">
         <svg class="ico" id="inst-avatar-svg" viewBox="0 0 20 20" style="width:1.1em;height:1.1em"><circle cx="10" cy="6.5" r="3" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M4 18 Q4 13 10 13 Q16 13 16 18" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>
         <img id="inst-avatar-img" src="" alt="" style="display:none;width:100%;height:100%;object-fit:cover;border-radius:50%">
