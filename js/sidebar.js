@@ -819,7 +819,7 @@ function repImprimir() {
   _repLeerCampos();
   repAutoguardar();
 
-  const logoSrc = document.querySelector('#hdr img')?.src || '';
+  const logoSrc = new URL('img/campestre-logo.jpg', location.href).href; // membrete del club (no el logo de la app)
   const esc = s => (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 
   // Nombre de los instructores seleccionados
