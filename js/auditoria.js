@@ -52,17 +52,22 @@ function auditoriaCalcular() {
 }
 
 // ── Clases registradas dos veces (antes de que cada clase tuviera un solo id; ver idDeClase en app.js) ──
+// Cuenta impartidas, suplencias y faltas de clase (las faltas repetidas también suman doble en los reportes).
+const _audCuenta = r => r && !r.ger_id && r.tipo !== 'falta' && (r.estado === 'ok' || r.estado === 'sub' || r.estado === 'falta') && r.fecha;
 function auditoriaDuplicados() {
   const grupos = {};
   registros.forEach(r => {
-    if (!r || r.ger_id || !(r.estado === 'ok' || r.estado === 'sub') || !r.fecha) return;
+    if (!_audCuenta(r)) return;
     const k = claveDeRegistro(r);
     (grupos[k] = grupos[k] || []).push(r);
   });
   return Object.values(grupos).filter(g => g.length > 1).map(g => {
-    // recomendado: el de coordinación más reciente; si no hay, el más reciente
-    const orden = g.slice().sort((a, b) => (parseInt(b.updatedAt) || 0) - (parseInt(a.updatedAt) || 0));
-    const rec = orden.find(_esDeCoord) || orden[0];
+    // recomendado: el que tiene bien el día de la semana; entre esos, el de coordinación; y el más reciente
+    const t = r => parseInt(r.updatedAt) || 0;
+    const orden = g.slice().sort((a, b) => (t(b) - t(a)) || (Number(b.id) - Number(a.id)));
+    const diaOk = orden.filter(r => !r.dia || r.dia === _audDiaDe(r.fecha));
+    const base = diaOk.length ? diaOk : orden;
+    const rec = base.find(_esDeCoord) || base[0];
     return { regs: orden, recomendado: rec };
   }).sort((a, b) => String(b.regs[0].fecha).localeCompare(String(a.regs[0].fecha)));
 }
@@ -75,7 +80,7 @@ function _audOrigen(r) {
 function dejarSoloRegistro(id) {
   const r = registros.find(x => String(x.id) === String(id)); if (!r) return;
   const k = claveDeRegistro(r);
-  const otros = registros.filter(x => x !== r && !x.ger_id && (x.estado === 'ok' || x.estado === 'sub') && claveDeRegistro(x) === k);
+  const otros = registros.filter(x => x !== r && _audCuenta(x) && claveDeRegistro(x) === k);
   if (!otros.length) { renderAuditoria(); return; }
   otros.forEach(o => { if ((r.asis_prof === undefined || r.asis_prof === null) && o.captura_por === 'inst') { r.asis_prof = parseInt(o.asistentes) || 0; if (o.asis_prof_nota) r.asis_prof_nota = o.asis_prof_nota; } });
   r.updatedAt = Date.now();
@@ -110,9 +115,76 @@ function _renderDuplicados() {
     ds.map(d => `<div class="rec-card" style="margin-bottom:.5rem">
       <div style="font-weight:700">${_audEsc(d.regs[0].clase)} · ${_audFecha(d.regs[0].fecha)} ${_audEsc(d.regs[0].hora || '')} <span style="color:var(--txt3);font-weight:400;font-size:.72rem">${_audEsc(inst(d.regs[0].inst_id))}</span></div>
       ${d.regs.map(o => `<div style="display:flex;justify-content:space-between;align-items:center;gap:.6rem;margin-top:.35rem;flex-wrap:wrap">
-        <div style="font-size:.74rem"><b>${parseInt(o.asistentes) || 0} asistentes</b> <span style="color:var(--txt3)">· ${o.estado === 'sub' ? 'suplencia' : 'impartida'} · ${_audEsc(_audOrigen(o))}</span>${o === d.recomendado ? ' <span style="color:var(--neon);font-size:.7rem">(recomendado)</span>' : ''}</div>
+        <div style="font-size:.74rem"><b>${parseInt(o.asistentes) || 0} asistentes</b> <span style="color:var(--txt3)">· ${o.estado === 'sub' ? 'suplencia' : o.estado === 'falta' ? 'falta' : 'impartida'} ·${o.dia && o.dia !== _audDiaDe(o.fecha) ? ' dice ' + _audEsc(o.dia) + ' ·' : ''} ${_audEsc(_audOrigen(o))}</span>${o === d.recomendado ? ' <span style="color:var(--neon);font-size:.7rem">(recomendado)</span>' : ''}</div>
         <button class="btn" style="font-size:.72rem;padding:.25rem .6rem" onclick="dejarSoloRegistro('${_audEsc(String(o.id))}')">Dejar solo este</button></div>`).join('')}
     </div>`).join('');
+}
+
+// ── Día de la semana que no coincide con la fecha ──────────────────
+// Recorridos y capturas viejas (antes de que el recorrido tomara la fecha elegida) guardaron la clase
+// de un día con la fecha de otro: p. ej. las clases del miércoles con fecha del martes. No se emparejan
+// con su horario y sus asistentes se suman de más. Para cada uno:
+//  · si esa misma clase ya está registrada con el día correcto (esa misma fecha, o el día correcto más
+//    cercano antes o después) → se quita;
+//  · si no, se corrige el día para que coincida con la fecha (la clase se conserva).
+function _audDiaDe(f) {
+  const m = String(f || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return '';
+  return DIAS[(new Date(+m[1], +m[2] - 1, +m[3]).getDay() + 6) % 7];
+}
+function _audMasDias(f, n) {
+  const [y, m, d] = f.split('-').map(Number); const x = new Date(y, m - 1, d + n);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+}
+function auditoriaDiaFecha() {
+  const porClave = new Map();
+  registros.forEach(r => { if (_audCuenta(r) && r.dia === _audDiaDe(r.fecha)) porClave.set(claveDeRegistro(r), r); });
+  return registros.filter(r => _audCuenta(r) && r.dia && DIAS.includes(r.dia) && _audDiaDe(r.fecha) && r.dia !== _audDiaDe(r.fecha)).map(r => {
+    const iDia = DIAS.indexOf(r.dia), iFecha = DIAS.indexOf(_audDiaDe(r.fecha));
+    const antes = _audMasDias(r.fecha, -(((iFecha - iDia) % 7 + 7) % 7)), despues = _audMasDias(r.fecha, ((iDia - iFecha) % 7 + 7) % 7);
+    const ya = [r.fecha, antes, despues].map(f => porClave.get(claveClase(r.inst_id, r.clase, r.hora, f))).find(Boolean) || null;
+    return { reg: r, accion: ya ? 'quitar' : 'dia', yaRegistrado: ya, diaCorrecto: _audDiaDe(r.fecha) };
+  }).sort((a, b) => String(b.reg.fecha).localeCompare(String(a.reg.fecha)));
+}
+function _aplicarDiaFecha(lista) {
+  const quitar = lista.filter(x => x.accion === 'quitar').map(x => x.reg.id);
+  const ajustar = lista.filter(x => x.accion === 'dia');
+  ajustar.forEach(x => { x.reg.dia = x.diaCorrecto; x.reg.updatedAt = Date.now(); });
+  if (quitar.length) _eliminarRegistrosPorId(quitar);          // guarda, sube y redibuja
+  else if (typeof renderAll === 'function') renderAll();
+  return { quitados: quitar.length, ajustados: ajustar.length };
+}
+function corregirDiaFecha(id) {
+  const x = auditoriaDiaFecha().find(o => String(o.reg.id) === String(id)); if (!x) return;
+  const desc = `${x.reg.clase} ${x.reg.fecha} ${x.reg.hora}`;
+  _aplicarDiaFecha([x]);
+  registrarLog('sistema', `Auditoría: día que no coincide con la fecha — ${desc}: ${x.accion === 'quitar' ? 'quitado (ya estaba registrada el ' + x.yaRegistrado.fecha + ')' : 'día corregido a ' + x.diaCorrecto}`);
+  showToast(x.accion === 'quitar' ? 'Registro quitado' : `Día corregido a ${x.diaCorrecto}`, 'ok');
+  renderAuditoria();
+}
+function corregirTodosDiaFecha() {
+  const l = auditoriaDiaFecha(); if (!l.length) return;
+  const q = l.filter(x => x.accion === 'quitar').length, a = l.length - q;
+  if (!confirm(`¿Corregir ${l.length} registro(s) con el día equivocado?\n\n· ${q} se quitan: esa clase ya está registrada en el día correcto.\n· ${a} se quedan con el día corregido según su fecha.\n\nEsta acción no se puede deshacer.`)) return;
+  const n = _aplicarDiaFecha(l);
+  registrarLog('sistema', `Auditoría: día que no coincide con la fecha — ${n.quitados} quitado(s), ${n.ajustados} con el día corregido`);
+  showToast(`${n.quitados} quitado(s) · ${n.ajustados} corregido(s)`, 'ok');
+  renderAuditoria();
+}
+function _renderDiaFecha() {
+  const el = document.getElementById('aud-dia-body'); if (!el) return;
+  const l = auditoriaDiaFecha();
+  if (!l.length) { el.innerHTML = '<div class="empty">Todos los registros tienen el día que corresponde a su fecha.</div>'; return; }
+  const inst = id => { const i = instructores.find(x => String(x.id) === String(id)); return i ? i.nombre : 'ID ' + id; };
+  const q = l.filter(x => x.accion === 'quitar');
+  const extra = q.reduce((a, x) => a + (parseInt(x.reg.asistentes) || 0), 0);
+  el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap;margin-bottom:.5rem">
+      <div style="font-size:.75rem;color:var(--txt2)">${l.length} registro(s) · ${q.length} repetido(s) con ${extra} asistentes de más · ${l.length - q.length} con el día por corregir</div>
+      <button class="btn bd" onclick="corregirTodosDiaFecha()">Corregir todos</button></div>` +
+    l.map(x => { const r = x.reg; return `<div class="rec-card" style="margin-bottom:.5rem;display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap">
+      <div><div style="font-weight:700">${_audEsc(r.clase)} · ${_audFecha(r.fecha)} ${_audEsc(r.hora || '')} <span style="color:var(--txt3);font-weight:400;font-size:.72rem">${_audEsc(inst(r.inst_id))}</span></div>
+        <div style="font-size:.72rem;color:var(--txt2);margin-top:1px">Dice ${_audEsc(r.dia)}, pero el ${_audFecha(r.fecha)} fue ${_audEsc(x.diaCorrecto)} · ${parseInt(r.asistentes) || 0} asistentes</div>
+        <div style="font-size:.7rem;color:var(--txt3);margin-top:1px">${x.accion === 'quitar' ? `La clase del ${_audEsc(r.dia)} ya está registrada el ${_audFecha(x.yaRegistrado.fecha)} (${parseInt(x.yaRegistrado.asistentes) || 0} asistentes): se quita este` : `No hay otro registro de esa clase: se corrige el día a ${_audEsc(x.diaCorrecto)}`}</div></div>
+      <button class="btn" style="font-size:.72rem;padding:.25rem .6rem" onclick="corregirDiaFecha('${_audEsc(String(r.id))}')">${x.accion === 'quitar' ? 'Quitar' : 'Corregir día'}</button></div>`; }).join('');
 }
 
 function _audEsc(s) {
@@ -138,6 +210,7 @@ function renderAuditoria() {
 
   document.getElementById('aud-todo-wrap').style.display = totalHuerfanos > 0 ? 'block' : 'none';
 
+  _renderDiaFecha();
   _renderDuplicados();
   const bodyInst = document.getElementById('aud-inst-body');
   bodyInst.innerHTML = d.gruposInst.length === 0

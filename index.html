@@ -3221,6 +3221,10 @@ function cerrarMenuCoord(){ var m=document.getElementById('cm-menu'); if(m){ m.c
   <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--txt2);margin:1rem 0 .4rem">Clases sin profesor ni salón asignado</div>
   <div id="aud-clase-body"></div>
 
+  <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--txt2);margin:1rem 0 .4rem">Día que no coincide con la fecha</div>
+  <div style="font-size:.7rem;color:var(--txt3);margin-bottom:.4rem">Clases guardadas con la fecha de otro día de la semana (recorridos anteriores a noviembre de 2026): no se emparejan con su horario y suman asistentes de más. Corrígelos antes de revisar los repetidos.</div>
+  <div id="aud-dia-body"></div>
+
   <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--txt2);margin:1rem 0 .4rem">Clases registradas dos veces</div>
   <div style="font-size:.7rem;color:var(--txt3);margin-bottom:.4rem">La misma clase (instructor, clase, hora y fecha) guardada desde dos lugares: los asistentes se suman dos veces. Elige cuál se queda; el número del profesor se conserva aparte.</div>
   <div id="aud-dup-body"></div>
@@ -3261,7 +3265,7 @@ function cerrarMenuCoord(){ var m=document.getElementById('cm-menu'); if(m){ m.c
 <script defer src="js/suplencias.js"></script>
 <script defer src="js/reportes.js?v=3"></script>
 <script defer src="js/historial.js?v=2"></script>
-<script defer src="js/auditoria.js?v=3"></script>
+<script defer src="js/auditoria.js?v=4"></script>
 <script defer src="js/importar-estimados.js"></script>
 <script defer src="js/mantenimiento.js?v=2"></script>
 <script defer src="js/pruebas-metodologia.js?v=1"></script>

@@ -497,6 +497,36 @@ escenario('duplicados: borrar y volver a capturar, y limpiar los repetidos viejo
   check('…y en el dispositivo', await d.ev(() => registros.filter(r => r.fecha === '2026-10-26').map(r => r.asistentes)), [4]);
 });
 
+escenario('auditoría: día que no coincide con la fecha se quita o se corrige, y los repetidos dejan el del día correcto', async env => {
+  // Ana: Yoga miércoles 07:00. Registro bueno el mié 21-oct (10). Recorrido viejo con la clase del miércoles
+  //      guardada con fecha del martes 20-oct (10) → ya está el 21 → se quita.
+  // Ana: Pilates guardado como "Jueves" con fecha lun 12-oct, sin otro registro → se queda, día = Lunes.
+  // Beto: BOX lun 19-oct 08:00 (8, día bien) y otro con la misma fecha que dice "Martes" (6, más nuevo, coordinación)
+  //      → el de "Martes" se quita (la clase ya está ese día) y queda el 8.
+  // Totales: 5 registros → 3; asistentes 10+10+5+8+6 = 39 → 10+5+8 = 23
+  env.db.sembrar(nube({
+    instructores: [inst(1, 'Ana Uno', [['Miércoles', '07:00', 'Yoga'], ['Lunes', '07:00', 'Pilates']]), inst(2, 'Beto Dos', [['Lunes', '08:00', 'BOX']])],
+    registros: [
+      reg({ id: 21, inst_id: 1, dia: 'Miércoles', hora: '07:00', clase: 'Yoga', fecha: '2026-10-21', asistentes: 10, tipo: 'recorrido', updatedAt: 100 }),
+      reg({ id: 22, inst_id: 1, dia: 'Miércoles', hora: '07:00', clase: 'Yoga', fecha: '2026-10-20', asistentes: 10, tipo: 'recorrido', updatedAt: 100 }),
+      reg({ id: 23, inst_id: 1, dia: 'Jueves', hora: '07:00', clase: 'Pilates', fecha: '2026-10-12', asistentes: 5, updatedAt: 100 }),
+      reg({ id: 24, inst_id: 2, dia: 'Lunes', hora: '08:00', clase: 'BOX', fecha: '2026-10-19', asistentes: 8, tipo: 'recorrido', updatedAt: 100 }),
+      reg({ id: 25, inst_id: 2, dia: 'Martes', hora: '08:00', clase: 'BOX', fecha: '2026-10-19', asistentes: 6, tipo: 'recorrido', captura_por: 'coord', updatedAt: 200 }),
+    ]
+  }));
+  const d = await env.abrir('coordinación', { hora: A_LAS('09:40') });
+  check('Auditoría: 3 con el día equivocado (2 se quitan, 1 se corrige)',
+    await d.ev(() => auditoriaDiaFecha().map(x => [x.reg.id, x.accion]).sort((a, b) => a[0] - b[0])), [[22, 'quitar'], [23, 'dia'], [25, 'quitar']]);
+  check('Repetidos: se recomienda el del día correcto aunque el otro sea más nuevo', await d.ev(() => auditoriaDuplicados().map(x => x.recomendado.id)), [24]);
+  await d.ev(() => { window.confirm = () => true; abrirAuditoria(); corregirTodosDiaFecha(); });
+  await d.calma(2000);
+  const nube2 = Object.values(env.db.leer('fitness/registros') || {}).sort((a, b) => a.id - b.id);
+  check('En la nube quedan 21, 23 y 24', nube2.map(r => r.id), [21, 23, 24]);
+  check('Pilates queda con el día Lunes', nube2.filter(r => r.id === 23).map(r => r.dia), ['Lunes']);
+  check('Asistentes: 23', nube2.reduce((a, r) => a + r.asistentes, 0), 23);
+  check('Ya no hay pendientes en la auditoría', await d.ev(() => [auditoriaDiaFecha().length, auditoriaDuplicados().length]), [0, 0]);
+});
+
 // 7 ─ Ids ───────────────────────────────────────────────────────────
 escenario('ids: los registros nuevos nunca repiten id', async env => {
   env.db.sembrar(nube({ instructores: [inst(1, 'Ana Uno', [])] }));
